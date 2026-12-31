@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>字笺 · Hanzi Deck — 1,000 A0 Chinese Flashcards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="paper-bg" aria-hidden="true"></div>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 1: MODE SELECTION & FILTER HUB                                    -->
+  <!-- ====================================================================== -->
+  <div id="hub-view" class="view active">
+    <header class="hub-header">
+      <div class="brand">
+        <div class="seal-mark" aria-hidden="true">字</div>
+        <div class="brand-text">
+          <h1>Hanzi Deck</h1>
+          <span>A0 Mandarin · 1,000 Essential Phrases</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="hub-browse-btn" class="btn btn-ghost" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+          Browse 1,000 Cards
+        </button>
+      </div>
+    </header>
+
+    <main class="hub-main">
+      <!-- Mastery Banner -->
+      <section class="mastery-card" aria-label="Overall learning progress">
+        <div class="mastery-top">
+          <div>
+            <p class="eyebrow">Your A0 Progress</p>
+            <h2 class="mastery-title"><span id="hub-known-count">0</span> <span class="muted">/ 1,000 Mastered</span></h2>
+          </div>
+          <div class="mastery-pills">
+            <span class="stat-pill pill-review"><strong id="hub-review-count">0</strong> Review Left</span>
+            <span class="stat-pill pill-saved"><strong id="hub-saved-count">0</strong> Saved ★</span>
+            <span class="stat-pill pill-unseen"><strong id="hub-unseen-count">1,000</strong> Unseen</span>
+          </div>
+        </div>
+        <div class="mastery-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="0" id="hub-progress-bar">
+          <div class="mastery-bar-known" id="hub-bar-known" style="width: 0%"></div>
+          <div class="mastery-bar-review" id="hub-bar-review" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Step 1: Filter Selection -->
+      <section class="hub-section">
+        <div class="section-heading">
+          <span class="step-tag">1</span>
+          <div>
+            <h3>Choose Your Deck Filter</h3>
+            <p>Cards are freshly shuffled in random order every time you begin.</p>
+          </div>
+        </div>
+
+        <div class="filter-chips" id="hub-filter-chips" role="radiogroup" aria-label="Card filter">
+          <button class="filter-chip active" data-filter="unseen" type="button">
+            <span class="chip-dot dot-ink"></span>
+            <span>Unseen (New)</span>
+            <span class="chip-count" id="count-unseen">1000</span>
+          </button>
+          <button class="filter-chip" data-filter="review" type="button">
+            <span class="chip-dot dot-review"></span>
+            <span>Swiped Left (Review)</span>
+            <span class="chip-count" id="count-review">0</span>
+          </button>
+          <button class="filter-chip" data-filter="active" type="button">
+            <span class="chip-dot dot-all"></span>
+            <span>All Unmastered</span>
+            <span class="chip-count" id="count-active">1000</span>
+          </button>
+          <button class="filter-chip" data-filter="saved" type="button">
+            <span class="chip-dot dot-saved"></span>
+            <span>Saved / Favorites ★</span>
+            <span class="chip-count" id="count-saved">0</span>
+          </button>
+          <button class="filter-chip" data-filter="known" type="button">
+            <span class="chip-dot dot-known"></span>
+            <span>Swiped Right (Known)</span>
+            <span class="chip-count" id="count-known">0</span>
+          </button>
+          <button class="filter-chip" data-filter="all" type="button">
+            <span class="chip-dot dot-all"></span>
+            <span>All 1,000 Cards</span>
+            <span class="chip-count" id="count-all">1000</span>
+          </button>
+        </div>
+
+        <div class="topic-row">
+          <label for="hub-topic-select">Topic:</label>
+          <select id="hub-topic-select" class="select-input">
+            <option value="all">All 13 Topics</option>
+          </select>
+          <span class="matching-hint" id="hub-matching-count">1,000 cards ready to shuffle</span>
+        </div>
+      </section>
+
+      <!-- Step 2: Direction / Mode Selection -->
+      <section class="hub-section">
+        <div class="section-heading">
+          <span class="step-tag">2</span>
+          <div>
+            <h3>Choose How You Want to Practice</h3>
+            <p>Pick a card direction to launch your flashcard session immediately.</p>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button id="start-zh-en" class="mode-card" type="button">
+            <div class="mode-card-top">
+              <span class="mode-badge">中 → En</span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </div>
+            <div class="mode-preview">
+              <div class="preview-zh">你好吗？</div>
+              <div class="preview-py">Nǐ hǎo ma?</div>
+            </div>
+            <h4>Chinese to English</h4>
+            <p>See Chinese characters &amp; Pinyin, listen to Mandarin audio, then tap the card to reveal the English meaning.</p>
+            <span class="mode-cta">Start Chinese → English</span>
+          </button>
+
+          <button id="start-en-zh" class="mode-card" type="button">
+            <div class="mode-card-top">
+              <span class="mode-badge mode-badge-alt">En → 中</span>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </div>
+            <div class="mode-preview">
+              <div class="preview-en">“How are you?”</div>
+              <div class="preview-sub">Tap to reveal Hanzi, Pinyin &amp; audio</div>
+            </div>
+            <h4>English to Chinese</h4>
+            <p>Read the English phrase first, recall how to say it in Mandarin, then flip to check Hanzi, Pinyin, and audio.</p>
+            <span class="mode-cta">Start English → Chinese</span>
+          </button>
+        </div>
+      </section>
+
+      <footer class="hub-footer">
+        <div class="gesture-guide">
+          <span><strong>Tap Card</strong> to flip</span>
+          <span class="sep">·</span>
+          <span><strong>Swipe Left ←</strong> to save for review</span>
+          <span class="sep">·</span>
+          <span><strong>Swipe Right →</strong> when mastered</span>
+          <span class="sep">·</span>
+          <span><strong>Star ★</strong> to bookmark anytime</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 2: FLASHCARD STUDY ARENA                                          -->
+  <!-- ====================================================================== -->
+  <div id="study-view" class="view">
+    <header class="study-header">
+      <div class="study-header-left">
+        <button id="back-hub-btn" class="icon-btn" type="button" title="Back to Home" aria-label="Back to Home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+        <div class="mode-toggle" role="group" aria-label="Study direction">
+          <button id="toggle-zh-en" class="mode-toggle-btn active" type="button">中 → En</button>
+          <button id="toggle-en-zh" class="mode-toggle-btn" type="button">En → 中</button>
+        </div>
+      </div>
+
+      <div class="study-header-center">
+        <select id="study-filter-select" class="compact-select" aria-label="Deck filter">
+          <option value="unseen">Unseen (New)</option>
+          <option value="review">Swiped Left (Review)</option>
+          <option value="active">All Unmastered</option>
+          <option value="saved">Saved ★</option>
+          <option value="known">Swiped Right (Known)</option>
+          <option value="all">All 1,000</option>
+        </select>
+        <select id="study-topic-select" class="compact-select" aria-label="Topic filter">
+          <option value="all">All Topics</option>
+        </select>
+      </div>
+
+      <div class="study-header-right">
+        <button id="toggle-pinyin-btn" class="pill-btn active" type="button" title="Show or hide Pinyin">Pinyin</button>
+        <button id="toggle-autoplay-btn" class="pill-btn" type="button" title="Auto-play Mandarin audio on new card">Auto-Audio</button>
+        <button id="shuffle-btn" class="icon-btn" type="button" title="Reshuffle deck" aria-label="Reshuffle deck">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        </button>
+        <button id="study-browse-btn" class="icon-btn" type="button" title="Browse all cards" aria-label="Browse all cards">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Progress Strip -->
+    <div class="session-strip">
+      <div class="session-meta">
+        <span id="session-counter">Card <strong>1</strong> of <strong>1000</strong></span>
+        <div class="mini-stats">
+          <span class="mini-stat stat-known" title="Mastered (Swiped Right)">✓ <b id="study-known-count">0</b></span>
+          <span class="mini-stat stat-review" title="Review Pile (Swiped Left)">↺ <b id="study-review-count">0</b></span>
+          <span class="mini-stat stat-saved" title="Saved Favorites">★ <b id="study-saved-count">0</b></span>
+        </div>
+      </div>
+      <div class="session-bar-track">
+        <div class="session-bar-fill" id="session-bar-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Main Card Stage -->
+    <main class="arena-main">
+      <div class="swipe-hint-side swipe-hint-left" aria-hidden="true">
+        <span>←</span>
+        <small>Review Again</small>
+      </div>
+
+      <div class="card-stage" id="card-stage">
+        <!-- Decorative deck stack cards behind active card -->
+        <div class="stack-card stack-back-2" id="stack-back-2" aria-hidden="true"></div>
+        <div class="stack-card stack-back-1" id="stack-back-1" aria-hidden="true"></div>
+
+        <!-- Active Draggable & Flippable Card -->
+        <div class="flashcard-wrapper" id="flashcard-wrapper">
+          <div class="swipe-stamp stamp-known" id="stamp-known">KNOWN ✓</div>
+          <div class="swipe-stamp stamp-review" id="stamp-review">REVIEW ↺</div>
+
+          <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flashcard. Press Space or click to flip.">
+            <!-- FRONT FACE -->
+            <div class="card-face card-front" id="card-front">
+              <div class="card-top-bar">
+                <div class="card-badges">
+                  <span class="cat-badge" id="front-cat">Greetings</span>
+                  <span class="id-badge" id="front-id">#001</span>
+                  <span class="status-badge hidden" id="front-status">Review</span>
+                </div>
+                <button class="star-btn" id="front-star" type="button" title="Save to Favorites (S)" aria-label="Save card to favorites">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+              </div>
+
+              <div class="card-body" id="front-body">
+                <!-- Populated dynamically based on mode -->
+              </div>
+
+              <div class="card-footer-hint">
+                <span id="front-hint">Tap card to reveal answer</span>
+              </div>
+            </div>
+
+            <!-- BACK FACE -->
+            <div class="card-face card-back" id="card-back">
+              <div class="card-top-bar">
+                <div class="card-badges">
+                  <span class="cat-badge" id="back-cat">Greetings</span>
+                  <span class="id-badge" id="back-id">#001</span>
+                  <span class="answer-badge">Answer</span>
+                </div>
+                <button class="star-btn" id="back-star" type="button" title="Save to Favorites (S)" aria-label="Save card to favorites">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+              </div>
+
+              <div class="card-body" id="back-body">
+                <!-- Populated dynamically based on mode -->
+              </div>
+
+              <div class="card-footer-hint">
+                <span>Swipe ← Review Again &nbsp;·&nbsp; Swipe → I Know This</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty / Session Complete State -->
+        <div class="empty-state hidden" id="empty-state">
+          <div class="empty-seal">完</div>
+          <h3 id="empty-title">Deck Complete!</h3>
+          <p id="empty-desc">You have gone through all cards in this filter.</p>
+          <div class="empty-actions" id="empty-actions">
+            <button id="empty-reshuffle-btn" class="btn btn-primary" type="button">Shuffle &amp; Practice Again</button>
+            <button id="empty-review-btn" class="btn btn-outline hidden" type="button">Study Swiped Left Pile</button>
+            <button id="empty-home-btn" class="btn btn-ghost" type="button">Back to Mode Hub</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="swipe-hint-side swipe-hint-right" aria-hidden="true">
+        <span>→</span>
+        <small>I Know This</small>
+      </div>
+    </main>
+
+    <!-- Tactile Action Dock -->
+    <footer class="action-dock" id="action-dock">
+      <div class="dock-buttons">
+        <button id="btn-undo" class="dock-btn dock-small" type="button" title="Undo last swipe (Z)" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          <span>Undo</span>
+        </button>
+
+        <button id="btn-left" class="dock-btn dock-review" type="button" title="Don't know yet — Save for Review (←)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>Review</span>
+        </button>
+
+        <button id="btn-flip" class="dock-btn dock-flip" type="button" title="Flip card (Space)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Flip</span>
+        </button>
+
+        <button id="btn-right" class="dock-btn dock-known" type="button" title="I know this — Mastered (→)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Known</span>
+        </button>
+
+        <button id="btn-save" class="dock-btn dock-small dock-star" type="button" title="Save to Favorites (S)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Save</span>
+        </button>
+      </div>
+
+      <div class="shortcuts-bar">
+        <span><kbd>Space</kbd> Flip</span>
+        <span><kbd>←</kbd> Review</span>
+        <span><kbd>→</kbd> Known</span>
+        <span><kbd>A</kbd> Listen</span>
+        <span><kbd>S</kbd> Save</span>
+        <span><kbd>Z</kbd> Undo</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: BROWSE & MANAGE ALL 1,000 CARDS                                 -->
+  <!-- ====================================================================== -->
+  <div id="library-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="library-title">
+    <div class="modal-backdrop" id="library-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h3 id="library-title">1,000 A0 Phrase Library</h3>
+          <p class="modal-sub" id="library-subtitle">Search, listen, bookmark, or manage your card statuses</p>
+        </div>
+        <button id="close-library-btn" class="icon-btn" type="button" aria-label="Close library">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="library-controls">
+        <div class="search-wrap">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="library-search" type="search" placeholder="Search Hanzi, Pinyin, or English..." autocomplete="off" />
+        </div>
+        <div class="library-tabs" id="library-tabs">
+          <button class="lib-tab active" data-tab="all" type="button">All</button>
+          <button class="lib-tab" data-tab="review" type="button">Swiped Left</button>
+          <button class="lib-tab" data-tab="saved" type="button">Saved ★</button>
+          <button class="lib-tab" data-tab="known" type="button">Swiped Right</button>
+          <button class="lib-tab" data-tab="unseen" type="button">Unseen</button>
+        </div>
+      </div>
+
+      <div class="library-list" id="library-list">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="modal-footer">
+        <button id="reset-progress-btn" class="btn btn-danger-ghost" type="button">Reset All Progress</button>
+        <div class="modal-footer-right">
+          <span id="library-count-label" class="muted-small">Showing 100 of 1,000</span>
+          <button id="library-load-more" class="btn btn-ghost hidden" type="button">Show More</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
