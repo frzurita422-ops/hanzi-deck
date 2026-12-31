@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "Hanzi Deck — A0 Mandarin",
+  "short_name": "Hanzi Deck",
+  "description": "5,000 A0 Mandarin Chinese flashcards with swipe physics, 3D flip, Pinyin, and native audio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f5f1e8",
+  "theme_color": "#c93b2b",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

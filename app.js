@@ -1199,6 +1199,45 @@
   });
 
   // ==========================================================================
+  // PWA: SERVICE WORKER & ANDROID INSTALL PROMPT
+  // ==========================================================================
+  const installAppBtn = $('install-app-btn');
+  let deferredInstallPrompt = null;
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installAppBtn) installAppBtn.classList.remove('hidden');
+  });
+
+  if (installAppBtn) {
+    installAppBtn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installAppBtn.classList.add('hidden');
+      if (outcome === 'accepted') {
+        showToast('Installing Hanzi Deck...');
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (installAppBtn) installAppBtn.classList.add('hidden');
+    showToast('Hanzi Deck installed!');
+  });
+
+  // ==========================================================================
   // INITIALIZE
   // ==========================================================================
   loadState();
