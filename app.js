@@ -79,7 +79,7 @@
   const hubBarReview = $('hub-bar-review');
   const hubProgressBar = $('hub-progress-bar');
   const hubFilterChips = $('hub-filter-chips');
-  const hubTopicSelect = $('hub-topic-select');
+  const hubTopicChips = $('hub-topic-chips');
   const hubMatchingCount = $('hub-matching-count');
 
   // Study elements
@@ -300,12 +300,63 @@
     });
   }
 
+  const TOPIC_ICONS = {
+    'Greetings': '👋',
+    'Animals': '🐾',
+    'Food & Drink': '🍜',
+    'Shopping & Money': '🛍️',
+    'Travel & Directions': '🧭',
+    'People & Family': '👨‍👩‍👧',
+    'Daily Life': '☀️',
+    'Time & Numbers': '⏰',
+    'Feelings & Health': '💚',
+    'Weather & Nature': '🌤️',
+    'Home & Rooms': '🏠',
+    'Body & Clothing': '👕',
+    'Work & Study': '💼',
+    'Hobbies & Skills': '🎨',
+    'Colors & Descriptions': '🌈',
+    'Questions': '❓',
+    'Essentials': '✨',
+  };
+
   function populateTopics() {
     const options = ['<option value="all">All ' + CATEGORIES.length + ' Topics</option>']
       .concat(CATEGORIES.map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`))
       .join('');
-    hubTopicSelect.innerHTML = options;
     studyTopicSelect.innerHTML = options;
+    renderHubTopicChips();
+  }
+
+  function renderHubTopicChips() {
+    const statusFiltered = getFilteredCards(state.filter, 'all');
+    const countsByTopic = {};
+    for (const c of statusFiltered) {
+      countsByTopic[c.cat] = (countsByTopic[c.cat] || 0) + 1;
+    }
+
+    const allActive = state.topic === 'all' ? ' active' : '';
+    let html = `
+      <button class="topic-chip${allActive}" data-topic="all" type="button">
+        <span>🌐 All Topics</span>
+        <span class="topic-chip-count">${statusFiltered.length.toLocaleString()}</span>
+      </button>
+    `;
+
+    for (const cat of CATEGORIES) {
+      const cnt = countsByTopic[cat] || 0;
+      const isActive = state.topic === cat ? ' active' : '';
+      const isEmpty = cnt === 0 ? ' is-empty' : '';
+      const icon = TOPIC_ICONS[cat] || '•';
+      html += `
+        <button class="topic-chip${isActive}${isEmpty}" data-topic="${escapeHtml(cat)}" type="button">
+          <span>${icon} ${escapeHtml(cat)}</span>
+          <span class="topic-chip-count">${cnt.toLocaleString()}</span>
+        </button>
+      `;
+    }
+
+    hubTopicChips.innerHTML = html;
   }
 
   function updateAllCounts() {
@@ -326,18 +377,21 @@
     hubProgressBar.setAttribute('aria-valuenow', String(known));
 
     // Hub filter chip counts
-    $('count-unseen').textContent = unseen;
-    $('count-active').textContent = active;
-    $('count-review').textContent = review;
-    $('count-saved').textContent = saved;
-    $('count-known').textContent = known;
-    $('count-all').textContent = total;
+    $('count-unseen').textContent = unseen.toLocaleString();
+    $('count-active').textContent = active.toLocaleString();
+    $('count-review').textContent = review.toLocaleString();
+    $('count-saved').textContent = saved.toLocaleString();
+    $('count-known').textContent = known.toLocaleString();
+    $('count-all').textContent = total.toLocaleString();
+
+    renderHubTopicChips();
 
     // Matching count for current Hub filter + topic
     const matching = getFilteredCards(state.filter, state.topic).length;
+    const topicLabel = state.topic === 'all' ? '' : ` in ${state.topic}`;
     hubMatchingCount.textContent = matching === 0
-      ? 'No cards match this filter yet'
-      : `${matching.toLocaleString()} ${matching === 1 ? 'card' : 'cards'} ready to shuffle`;
+      ? `No cards match this filter${topicLabel}`
+      : `${matching.toLocaleString()} ${matching === 1 ? 'card' : 'cards'} ready to shuffle${topicLabel}`;
     hubMatchingCount.style.color = matching === 0 ? 'var(--vermilion)' : 'var(--jade)';
 
     // Study view mini stats
@@ -361,7 +415,7 @@
     hubFilterChips.querySelectorAll('.filter-chip').forEach((chip) => {
       chip.classList.toggle('active', chip.dataset.filter === state.filter);
     });
-    hubTopicSelect.value = state.topic;
+    renderHubTopicChips();
   }
 
   function startSession(mode = state.mode) {
@@ -835,8 +889,10 @@
     updateAllCounts();
   });
 
-  hubTopicSelect.addEventListener('change', () => {
-    state.topic = hubTopicSelect.value;
+  hubTopicChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('.topic-chip');
+    if (!chip) return;
+    state.topic = chip.dataset.topic;
     updateAllCounts();
   });
 
@@ -945,7 +1001,7 @@
   });
 
   $('reset-progress-btn').addEventListener('click', () => {
-    if (!confirm('Reset all Known, Review, and Saved progress across all 1,000 cards?')) return;
+    if (!confirm(`Reset all Known, Review, and Saved progress across all ${CARDS.length.toLocaleString()} cards?`)) return;
     state.known.clear();
     state.review.clear();
     state.saved.clear();
