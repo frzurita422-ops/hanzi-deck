@@ -354,6 +354,51 @@ button, select, input {
   gap: 14px;
 }
 
+.section-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn-reset-review {
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+  border: 1.5px solid var(--vermilion-border);
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+.btn-reset-review:hover {
+  background: var(--vermilion);
+  color: #fffdf9;
+  border-color: var(--vermilion);
+}
+
+.btn-outline-sm {
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+  border: 1px solid var(--vermilion-border);
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.btn-outline-sm:hover {
+  background: var(--vermilion);
+  color: #fffdf9;
+}
+
+.modal-footer-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .section-heading {
   display: flex;
   align-items: flex-start;
@@ -554,21 +599,132 @@ button, select, input {
 .mode-card {
   text-align: left;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 22px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
 
 .mode-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-  border-color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.mode-card.path-zh-en.active {
+  border-color: var(--vermilion);
+  background: linear-gradient(180deg, #fffdf9 0%, #fff7f5 100%);
+  box-shadow: 0 12px 28px rgba(201, 59, 43, 0.12);
+}
+
+.mode-card.path-en-zh.active {
+  border-color: var(--cobalt);
+  background: linear-gradient(180deg, #fffdf9 0%, #f4f7fc 100%);
+  box-shadow: 0 12px 28px rgba(43, 76, 126, 0.12);
+}
+
+.path-selected-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.mode-card.path-zh-en.active .path-selected-pill {
+  opacity: 1;
+  transform: scale(1);
+  background: var(--vermilion);
+  color: #fffdf9;
+}
+
+.mode-card.path-en-zh.active .path-selected-pill {
+  opacity: 1;
+  transform: scale(1);
+  background: var(--cobalt);
+  color: #fffdf9;
+}
+
+.path-mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pms-known { color: var(--jade); }
+.pms-review { color: var(--vermilion); }
+.pms-saved { color: var(--gold); }
+
+.launch-bar {
+  margin-top: 6px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.launch-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.launch-path-badge,
+.study-path-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+}
+
+.launch-path-badge.is-en-zh,
+.study-path-pill.is-en-zh {
+  background: var(--cobalt-soft);
+  color: var(--cobalt);
+}
+
+.btn-launch {
+  background: var(--ink);
+  color: #fffdf9;
+  padding: 12px 26px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(28, 26, 23, 0.16);
+}
+
+.btn-launch:hover {
+  background: #2f2c27;
+  transform: translateY(-1px);
+}
+
+.session-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mode-card-top {

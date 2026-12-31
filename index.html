@@ -13,7 +13,7 @@
   <div class="paper-bg" aria-hidden="true"></div>
 
   <!-- ====================================================================== -->
-  <!-- VIEW 1: MODE SELECTION & FILTER HUB                                    -->
+  <!-- VIEW 1: STUDY PATH, FILTER & SUBTOPIC HUB                              -->
   <!-- ====================================================================== -->
   <div id="hub-view" class="view active">
     <header class="hub-header">
@@ -33,11 +33,60 @@
     </header>
 
     <main class="hub-main">
-      <!-- Mastery Banner -->
-      <section class="mastery-card" aria-label="Overall learning progress">
+      <!-- STEP 1: CHOOSE STUDY PATH (SEPARATE PROGRESS PER DIRECTION) -->
+      <section class="hub-section">
+        <div class="section-heading">
+          <span class="step-tag">1</span>
+          <div>
+            <h3>Select Your Study Path</h3>
+            <p>Chinese → English and English → Chinese each track their own separate progress, favorites, and review piles.</p>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button id="select-zh-en" class="mode-card path-zh-en active" data-mode="zh-en" type="button" aria-pressed="true">
+            <div class="mode-card-top">
+              <span class="mode-badge">中 → En · Recognition</span>
+              <span class="path-selected-pill">Active Path ✓</span>
+            </div>
+            <div class="mode-preview">
+              <div class="preview-zh">你好吗？</div>
+              <div class="preview-py">Nǐ hǎo ma?</div>
+            </div>
+            <h4>Chinese to English</h4>
+            <p>See Hanzi &amp; Pinyin, listen to Mandarin audio, then tap to reveal the English meaning.</p>
+            <div class="path-mini-stats">
+              <span class="pms-known">✓ <b id="path-zh-known">0</b> Known</span>
+              <span class="pms-review">↺ <b id="path-zh-review">0</b> Review</span>
+              <span class="pms-saved">★ <b id="path-zh-saved">0</b> Saved</span>
+            </div>
+          </button>
+
+          <button id="select-en-zh" class="mode-card path-en-zh" data-mode="en-zh" type="button" aria-pressed="false">
+            <div class="mode-card-top">
+              <span class="mode-badge mode-badge-alt">En → 中 · Recall</span>
+              <span class="path-selected-pill">Active Path ✓</span>
+            </div>
+            <div class="mode-preview">
+              <div class="preview-en">“How are you?”</div>
+              <div class="preview-sub">Tap to reveal Hanzi, Pinyin &amp; audio</div>
+            </div>
+            <h4>English to Chinese</h4>
+            <p>Read the English phrase first, recall how to say it in Mandarin, then flip to check Hanzi &amp; audio.</p>
+            <div class="path-mini-stats">
+              <span class="pms-known">✓ <b id="path-en-known">0</b> Known</span>
+              <span class="pms-review">↺ <b id="path-en-review">0</b> Review</span>
+              <span class="pms-saved">★ <b id="path-en-saved">0</b> Saved</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- ACTIVE PATH MASTERY BANNER -->
+      <section class="mastery-card" id="hub-mastery-card" aria-label="Active path progress">
         <div class="mastery-top">
           <div>
-            <p class="eyebrow">Your A0 Progress</p>
+            <p class="eyebrow" id="hub-path-eyebrow">Chinese → English Progress</p>
             <h2 class="mastery-title"><span id="hub-known-count">0</span> <span class="muted">/ 5,000 Mastered</span></h2>
           </div>
           <div class="mastery-pills">
@@ -52,21 +101,26 @@
         </div>
       </section>
 
-      <!-- Step 1: Filter Selection -->
+      <!-- STEP 2: DECK FILTER SELECTION -->
       <section class="hub-section">
-        <div class="section-heading">
-          <span class="step-tag">1</span>
-          <div>
-            <h3>Choose Your Deck Filter</h3>
-            <p>Cards are freshly shuffled in random order every time you begin.</p>
+        <div class="section-heading-row">
+          <div class="section-heading">
+            <span class="step-tag">2</span>
+            <div>
+              <h3>Choose Your Deck Filter</h3>
+              <p>Swiping left moves a card from Unseen into Review; only swiping right marks it Known.</p>
+            </div>
           </div>
+          <button id="hub-reset-review-btn" class="btn btn-reset-review hidden" type="button" title="Move all Swiped Left cards in this path back to Unseen">
+            ↺ Reset Swiped Left → Unseen (<span id="hub-reset-review-count">0</span>)
+          </button>
         </div>
 
         <div class="filter-chips" id="hub-filter-chips" role="radiogroup" aria-label="Card filter">
           <button class="filter-chip active" data-filter="unseen" type="button">
             <span class="chip-dot dot-ink"></span>
             <span>Unseen (New)</span>
-            <span class="chip-count" id="count-unseen">5000</span>
+            <span class="chip-count" id="count-unseen">5,000</span>
           </button>
           <button class="filter-chip" data-filter="review" type="button">
             <span class="chip-dot dot-review"></span>
@@ -76,7 +130,7 @@
           <button class="filter-chip" data-filter="active" type="button">
             <span class="chip-dot dot-all"></span>
             <span>All Unmastered</span>
-            <span class="chip-count" id="count-active">5000</span>
+            <span class="chip-count" id="count-active">5,000</span>
           </button>
           <button class="filter-chip" data-filter="saved" type="button">
             <span class="chip-dot dot-saved"></span>
@@ -91,58 +145,38 @@
           <button class="filter-chip" data-filter="all" type="button">
             <span class="chip-dot dot-all"></span>
             <span>All 5,000 Cards</span>
-            <span class="chip-count" id="count-all">5000</span>
+            <span class="chip-count" id="count-all">5,000</span>
           </button>
+        </div>
+      </section>
+
+      <!-- STEP 3: SUBTOPIC FILTER & LAUNCH -->
+      <section class="hub-section">
+        <div class="section-heading">
+          <span class="step-tag">3</span>
+          <div>
+            <h3>Filter by Subtopic &amp; Start</h3>
+            <p>Practice all 17 subtopics mixed together or drill a single topic like Animals, Greetings, or Money.</p>
+          </div>
         </div>
 
         <div class="subtopic-block">
           <div class="subtopic-header">
-            <span class="subtopic-label">Filter by Subtopic</span>
+            <span class="subtopic-label">Subtopics</span>
             <span class="matching-hint" id="hub-matching-count">5,000 cards ready to shuffle</span>
           </div>
           <div class="topic-chips" id="hub-topic-chips" role="radiogroup" aria-label="Subtopic filter">
             <!-- Populated dynamically with All Topics + 17 subtopics -->
           </div>
         </div>
-      </section>
 
-      <!-- Step 2: Direction / Mode Selection -->
-      <section class="hub-section">
-        <div class="section-heading">
-          <span class="step-tag">2</span>
-          <div>
-            <h3>Choose How You Want to Practice</h3>
-            <p>Pick a card direction to launch your flashcard session immediately.</p>
+        <div class="launch-bar">
+          <div class="launch-summary">
+            <span class="launch-path-badge" id="launch-path-badge">中 → En</span>
+            <span id="launch-summary-text">Unseen (New) · All Topics · 5,000 cards</span>
           </div>
-        </div>
-
-        <div class="mode-grid">
-          <button id="start-zh-en" class="mode-card" type="button">
-            <div class="mode-card-top">
-              <span class="mode-badge">中 → En</span>
-              <span class="mode-arrow" aria-hidden="true">→</span>
-            </div>
-            <div class="mode-preview">
-              <div class="preview-zh">你好吗？</div>
-              <div class="preview-py">Nǐ hǎo ma?</div>
-            </div>
-            <h4>Chinese to English</h4>
-            <p>See Chinese characters &amp; Pinyin, listen to Mandarin audio, then tap the card to reveal the English meaning.</p>
-            <span class="mode-cta">Start Chinese → English</span>
-          </button>
-
-          <button id="start-en-zh" class="mode-card" type="button">
-            <div class="mode-card-top">
-              <span class="mode-badge mode-badge-alt">En → 中</span>
-              <span class="mode-arrow" aria-hidden="true">→</span>
-            </div>
-            <div class="mode-preview">
-              <div class="preview-en">“How are you?”</div>
-              <div class="preview-sub">Tap to reveal Hanzi, Pinyin &amp; audio</div>
-            </div>
-            <h4>English to Chinese</h4>
-            <p>Read the English phrase first, recall how to say it in Mandarin, then flip to check Hanzi, Pinyin, and audio.</p>
-            <span class="mode-cta">Start English → Chinese</span>
+          <button id="start-session-btn" class="btn btn-launch" type="button">
+            Start Studying →
           </button>
         </div>
       </section>
@@ -170,7 +204,7 @@
         <button id="back-hub-btn" class="icon-btn" type="button" title="Back to Home" aria-label="Back to Home">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
         </button>
-        <div class="mode-toggle" role="group" aria-label="Study direction">
+        <div class="mode-toggle" role="group" aria-label="Study path">
           <button id="toggle-zh-en" class="mode-toggle-btn active" type="button">中 → En</button>
           <button id="toggle-en-zh" class="mode-toggle-btn" type="button">En → 中</button>
         </div>
@@ -205,11 +239,14 @@
     <!-- Progress Strip -->
     <div class="session-strip">
       <div class="session-meta">
-        <span id="session-counter">Card <strong>1</strong> of <strong>1000</strong></span>
+        <div class="session-meta-left">
+          <span class="study-path-pill" id="study-path-pill">中 → En</span>
+          <span id="session-counter">Card <strong>1</strong> of <strong>5000</strong></span>
+        </div>
         <div class="mini-stats">
-          <span class="mini-stat stat-known" title="Mastered (Swiped Right)">✓ <b id="study-known-count">0</b></span>
-          <span class="mini-stat stat-review" title="Review Pile (Swiped Left)">↺ <b id="study-review-count">0</b></span>
-          <span class="mini-stat stat-saved" title="Saved Favorites">★ <b id="study-saved-count">0</b></span>
+          <span class="mini-stat stat-known" title="Mastered (Swiped Right) in this path">✓ <b id="study-known-count">0</b></span>
+          <span class="mini-stat stat-review" title="Review Pile (Swiped Left) in this path">↺ <b id="study-review-count">0</b></span>
+          <span class="mini-stat stat-saved" title="Saved Favorites in this path">★ <b id="study-saved-count">0</b></span>
         </div>
       </div>
       <div class="session-bar-track">
@@ -225,7 +262,6 @@
       </div>
 
       <div class="card-stage" id="card-stage">
-        <!-- Decorative deck stack cards behind active card -->
         <div class="stack-card stack-back-2" id="stack-back-2" aria-hidden="true"></div>
         <div class="stack-card stack-back-1" id="stack-back-1" aria-hidden="true"></div>
 
@@ -240,7 +276,7 @@
               <div class="card-top-bar">
                 <div class="card-badges">
                   <span class="cat-badge" id="front-cat">Greetings</span>
-                  <span class="id-badge" id="front-id">#001</span>
+                  <span class="id-badge" id="front-id">#0001</span>
                   <span class="status-badge hidden" id="front-status">Review</span>
                 </div>
                 <button class="star-btn" id="front-star" type="button" title="Save to Favorites (S)" aria-label="Save card to favorites">
@@ -248,9 +284,7 @@
                 </button>
               </div>
 
-              <div class="card-body" id="front-body">
-                <!-- Populated dynamically based on mode -->
-              </div>
+              <div class="card-body" id="front-body"></div>
 
               <div class="card-footer-hint">
                 <span id="front-hint">Tap card to reveal answer</span>
@@ -262,7 +296,7 @@
               <div class="card-top-bar">
                 <div class="card-badges">
                   <span class="cat-badge" id="back-cat">Greetings</span>
-                  <span class="id-badge" id="back-id">#001</span>
+                  <span class="id-badge" id="back-id">#0001</span>
                   <span class="answer-badge">Answer</span>
                 </div>
                 <button class="star-btn" id="back-star" type="button" title="Save to Favorites (S)" aria-label="Save card to favorites">
@@ -270,9 +304,7 @@
                 </button>
               </div>
 
-              <div class="card-body" id="back-body">
-                <!-- Populated dynamically based on mode -->
-              </div>
+              <div class="card-body" id="back-body"></div>
 
               <div class="card-footer-hint">
                 <span>Swipe ← Review Again &nbsp;·&nbsp; Swipe → I Know This</span>
@@ -289,7 +321,8 @@
           <div class="empty-actions" id="empty-actions">
             <button id="empty-reshuffle-btn" class="btn btn-primary" type="button">Shuffle &amp; Practice Again</button>
             <button id="empty-review-btn" class="btn btn-outline hidden" type="button">Study Swiped Left Pile</button>
-            <button id="empty-home-btn" class="btn btn-ghost" type="button">Back to Mode Hub</button>
+            <button id="empty-reset-review-btn" class="btn btn-outline hidden" type="button">Reset Swiped Left → Unseen</button>
+            <button id="empty-home-btn" class="btn btn-ghost" type="button">Back to Hub</button>
           </div>
         </div>
       </div>
@@ -341,7 +374,7 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- MODAL: BROWSE & MANAGE ALL 1,000 CARDS                                 -->
+  <!-- MODAL: BROWSE & MANAGE ALL 5,000 CARDS                                 -->
   <!-- ====================================================================== -->
   <div id="library-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="library-title">
     <div class="modal-backdrop" id="library-backdrop"></div>
@@ -349,7 +382,7 @@
       <div class="modal-header">
         <div>
           <h3 id="library-title">5,000 A0 Phrase Library</h3>
-          <p class="modal-sub" id="library-subtitle">Search, listen, bookmark, or manage your card statuses</p>
+          <p class="modal-sub" id="library-subtitle">Viewing progress for Chinese → English path</p>
         </div>
         <button id="close-library-btn" class="icon-btn" type="button" aria-label="Close library">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -370,14 +403,15 @@
         </div>
       </div>
 
-      <div class="library-list" id="library-list">
-        <!-- Rendered dynamically -->
-      </div>
+      <div class="library-list" id="library-list"></div>
 
       <div class="modal-footer">
-        <button id="reset-progress-btn" class="btn btn-danger-ghost" type="button">Reset All Progress</button>
+        <div class="modal-footer-left">
+          <button id="lib-reset-review-btn" class="btn btn-outline-sm" type="button">↺ Reset Swiped Left → Unseen</button>
+          <button id="reset-progress-btn" class="btn btn-danger-ghost" type="button">Reset Path Progress</button>
+        </div>
         <div class="modal-footer-right">
-          <span id="library-count-label" class="muted-small">Showing 100 of 1,000</span>
+          <span id="library-count-label" class="muted-small">Showing 100 of 5,000</span>
           <button id="library-load-more" class="btn btn-ghost hidden" type="button">Show More</button>
         </div>
       </div>

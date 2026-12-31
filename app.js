@@ -1,17 +1,36 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'hanzi_deck_state_v1';
+  const STORAGE_KEY_V2 = 'hanzi_deck_state_v2';
+  const STORAGE_KEY_V1 = 'hanzi_deck_state_v1';
   const CARDS = window.FLASHCARDS || [];
   const CATEGORIES = window.CATEGORIES || [];
 
+  const FILTER_LABELS = {
+    unseen: 'Unseen (New)',
+    review: 'Swiped Left (Review)',
+    active: 'All Unmastered',
+    saved: 'Saved / Favorites ★',
+    known: 'Swiped Right (Known)',
+    all: `All ${CARDS.length.toLocaleString()} Cards`,
+  };
+
   // ==========================================================================
-  // PERSISTENT USER STATE
+  // PERSISTENT USER STATE (SEPARATE STUDY PATHS FOR zh-en & en-zh)
   // ==========================================================================
+  function createEmptyPath() {
+    return {
+      known: new Set(),
+      review: new Set(),
+      saved: new Set(),
+    };
+  }
+
   const state = {
-    known: new Set(),
-    review: new Set(),
-    saved: new Set(),
+    paths: {
+      'zh-en': createEmptyPath(),
+      'en-zh': createEmptyPath(),
+    },
     showPinyin: true,
     autoPlay: false,
     mode: 'zh-en',      // 'zh-en' | 'en-zh'
@@ -19,16 +38,48 @@
     topic: 'all',
   };
 
+  function getPath(mode = state.mode) {
+    return state.paths[mode] || state.paths['zh-en'];
+  }
+
+  function getPathLabel(mode = state.mode) {
+    return mode === 'zh-en' ? 'Chinese → English' : 'English → Chinese';
+  }
+
+  function getPathShort(mode = state.mode) {
+    return mode === 'zh-en' ? '中 → En' : 'En → 中';
+  }
+
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.known)) state.known = new Set(parsed.known);
-      if (Array.isArray(parsed.review)) state.review = new Set(parsed.review);
-      if (Array.isArray(parsed.saved)) state.saved = new Set(parsed.saved);
-      if (typeof parsed.showPinyin === 'boolean') state.showPinyin = parsed.showPinyin;
-      if (typeof parsed.autoPlay === 'boolean') state.autoPlay = parsed.autoPlay;
+      const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
+        for (const key of ['zh-en', 'en-zh']) {
+          const p = parsed.paths && parsed.paths[key];
+          if (p) {
+            if (Array.isArray(p.known)) state.paths[key].known = new Set(p.known);
+            if (Array.isArray(p.review)) state.paths[key].review = new Set(p.review);
+            if (Array.isArray(p.saved)) state.paths[key].saved = new Set(p.saved);
+          }
+        }
+        if (typeof parsed.showPinyin === 'boolean') state.showPinyin = parsed.showPinyin;
+        if (typeof parsed.autoPlay === 'boolean') state.autoPlay = parsed.autoPlay;
+        if (parsed.mode === 'zh-en' || parsed.mode === 'en-zh') state.mode = parsed.mode;
+        return;
+      }
+
+      // Graceful migration from v1 into zh-en path
+      const rawV1 = localStorage.getItem(STORAGE_KEY_V1);
+      if (rawV1) {
+        const parsed = JSON.parse(rawV1);
+        if (Array.isArray(parsed.known)) state.paths['zh-en'].known = new Set(parsed.known);
+        if (Array.isArray(parsed.review)) state.paths['zh-en'].review = new Set(parsed.review);
+        if (Array.isArray(parsed.saved)) state.paths['zh-en'].saved = new Set(parsed.saved);
+        if (typeof parsed.showPinyin === 'boolean') state.showPinyin = parsed.showPinyin;
+        if (typeof parsed.autoPlay === 'boolean') state.autoPlay = parsed.autoPlay;
+        saveState();
+      }
     } catch (e) {
       console.warn('Could not load saved state:', e);
     }
@@ -36,12 +87,22 @@
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        known: [...state.known],
-        review: [...state.review],
-        saved: [...state.saved],
+      localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({
+        paths: {
+          'zh-en': {
+            known: [...state.paths['zh-en'].known],
+            review: [...state.paths['zh-en'].review],
+            saved: [...state.paths['zh-en'].saved],
+          },
+          'en-zh': {
+            known: [...state.paths['en-zh'].known],
+            review: [...state.paths['en-zh'].review],
+            saved: [...state.paths['en-zh'].saved],
+          },
+        },
         showPinyin: state.showPinyin,
         autoPlay: state.autoPlay,
+        mode: state.mode,
       }));
     } catch (e) {
       console.warn('Could not save state:', e);
@@ -51,11 +112,11 @@
   // ==========================================================================
   // SESSION STATE
   // ==========================================================================
-  let deck = [];          // Shuffled array of cards for current session
-  let currentIndex = 0;   // Index of active card in `deck`
+  let deck = [];
+  let currentIndex = 0;
   let isFlipped = false;
   let isAnimatingSwipe = false;
-  let undoStack = [];     // [{ card, index, prevKnown, prevReview }]
+  let undoStack = []; // [{ card, index, mode, prevKnown, prevReview }]
 
   // Library modal state
   let libraryTab = 'all';
@@ -70,6 +131,11 @@
   const hubView = $('hub-view');
   const studyView = $('study-view');
 
+  // Hub path cards
+  const selectZhEn = $('select-zh-en');
+  const selectEnZh = $('select-en-zh');
+  const hubPathEyebrow = $('hub-path-eyebrow');
+
   // Hub elements
   const hubKnownCount = $('hub-known-count');
   const hubReviewCount = $('hub-review-count');
@@ -81,6 +147,11 @@
   const hubFilterChips = $('hub-filter-chips');
   const hubTopicChips = $('hub-topic-chips');
   const hubMatchingCount = $('hub-matching-count');
+  const hubResetReviewBtn = $('hub-reset-review-btn');
+  const hubResetReviewCount = $('hub-reset-review-count');
+  const launchPathBadge = $('launch-path-badge');
+  const launchSummaryText = $('launch-summary-text');
+  const startSessionBtn = $('start-session-btn');
 
   // Study elements
   const toggleZhEn = $('toggle-zh-en');
@@ -89,6 +160,7 @@
   const studyTopicSelect = $('study-topic-select');
   const togglePinyinBtn = $('toggle-pinyin-btn');
   const toggleAutoplayBtn = $('toggle-autoplay-btn');
+  const studyPathPill = $('study-path-pill');
   const sessionCounter = $('session-counter');
   const sessionBarFill = $('session-bar-fill');
   const studyKnownCount = $('study-known-count');
@@ -118,6 +190,7 @@
   const emptyTitle = $('empty-title');
   const emptyDesc = $('empty-desc');
   const emptyReviewBtn = $('empty-review-btn');
+  const emptyResetReviewBtn = $('empty-reset-review-btn');
   const actionDock = $('action-dock');
 
   const btnUndo = $('btn-undo');
@@ -128,11 +201,13 @@
 
   // Library elements
   const libraryModal = $('library-modal');
+  const librarySubtitle = $('library-subtitle');
   const libraryList = $('library-list');
   const librarySearchInput = $('library-search');
   const libraryTabs = $('library-tabs');
   const libraryCountLabel = $('library-count-label');
   const libraryLoadMore = $('library-load-more');
+  const libResetReviewBtn = $('lib-reset-review-btn');
 
   const toastEl = $('toast');
   let toastTimer = null;
@@ -163,7 +238,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show');
-    }, 2000);
+    }, 2200);
   }
 
   function escapeHtml(str) {
@@ -250,7 +325,6 @@
       btnEl.classList.add('speaking');
     }
 
-    // Try real Mandarin MP3 via /api/tts first (works in all browsers & OSes)
     try {
       let blobUrl = audioBlobCache.get(text);
       if (!blobUrl) {
@@ -286,16 +360,17 @@
   }
 
   // ==========================================================================
-  // FILTERING & COUNTS
+  // FILTERING & COUNTS (SCOPED TO ACTIVE STUDY PATH)
   // ==========================================================================
-  function getFilteredCards(filter = state.filter, topic = state.topic) {
+  function getFilteredCards(filter = state.filter, topic = state.topic, mode = state.mode) {
+    const p = getPath(mode);
     return CARDS.filter((c) => {
       if (topic !== 'all' && c.cat !== topic) return false;
-      if (filter === 'unseen') return !state.known.has(c.id) && !state.review.has(c.id);
-      if (filter === 'active') return !state.known.has(c.id);
-      if (filter === 'review') return state.review.has(c.id);
-      if (filter === 'saved') return state.saved.has(c.id);
-      if (filter === 'known') return state.known.has(c.id);
+      if (filter === 'unseen') return !p.known.has(c.id) && !p.review.has(c.id);
+      if (filter === 'active') return !p.known.has(c.id);
+      if (filter === 'review') return p.review.has(c.id);
+      if (filter === 'saved') return p.saved.has(c.id);
+      if (filter === 'known') return p.known.has(c.id);
       return true; // 'all'
     });
   }
@@ -329,7 +404,7 @@
   }
 
   function renderHubTopicChips() {
-    const statusFiltered = getFilteredCards(state.filter, 'all');
+    const statusFiltered = getFilteredCards(state.filter, 'all', state.mode);
     const countsByTopic = {};
     for (const c of statusFiltered) {
       countsByTopic[c.cat] = (countsByTopic[c.cat] || 0) + 1;
@@ -361,13 +436,30 @@
 
   function updateAllCounts() {
     const total = CARDS.length;
-    const known = state.known.size;
-    const review = state.review.size;
-    const saved = state.saved.size;
+    const p = getPath(state.mode);
+    const known = p.known.size;
+    const review = p.review.size;
+    const saved = p.saved.size;
     const active = total - known;
-    const unseen = CARDS.reduce((acc, c) => acc + (!state.known.has(c.id) && !state.review.has(c.id) ? 1 : 0), 0);
+    const unseen = CARDS.reduce((acc, c) => acc + (!p.known.has(c.id) && !p.review.has(c.id) ? 1 : 0), 0);
 
-    // Hub progress card
+    // Mini stats on both Step 1 path cards
+    $('path-zh-known').textContent = state.paths['zh-en'].known.size.toLocaleString();
+    $('path-zh-review').textContent = state.paths['zh-en'].review.size.toLocaleString();
+    $('path-zh-saved').textContent = state.paths['zh-en'].saved.size.toLocaleString();
+
+    $('path-en-known').textContent = state.paths['en-zh'].known.size.toLocaleString();
+    $('path-en-review').textContent = state.paths['en-zh'].review.size.toLocaleString();
+    $('path-en-saved').textContent = state.paths['en-zh'].saved.size.toLocaleString();
+
+    // Active path visual selection on Step 1 cards
+    selectZhEn.classList.toggle('active', state.mode === 'zh-en');
+    selectZhEn.setAttribute('aria-pressed', String(state.mode === 'zh-en'));
+    selectEnZh.classList.toggle('active', state.mode === 'en-zh');
+    selectEnZh.setAttribute('aria-pressed', String(state.mode === 'en-zh'));
+
+    // Hub progress card for active path
+    hubPathEyebrow.textContent = `${getPathLabel(state.mode)} Progress`;
     hubKnownCount.textContent = known.toLocaleString();
     hubReviewCount.textContent = review.toLocaleString();
     hubSavedCount.textContent = saved.toLocaleString();
@@ -375,6 +467,10 @@
     hubBarKnown.style.width = `${(known / total) * 100}%`;
     hubBarReview.style.width = `${(review / total) * 100}%`;
     hubProgressBar.setAttribute('aria-valuenow', String(known));
+
+    // Hub Reset Swiped Left button
+    hubResetReviewCount.textContent = review.toLocaleString();
+    hubResetReviewBtn.classList.toggle('hidden', review === 0);
 
     // Hub filter chip counts
     $('count-unseen').textContent = unseen.toLocaleString();
@@ -386,18 +482,56 @@
 
     renderHubTopicChips();
 
-    // Matching count for current Hub filter + topic
-    const matching = getFilteredCards(state.filter, state.topic).length;
-    const topicLabel = state.topic === 'all' ? '' : ` in ${state.topic}`;
+    // Matching count & Launch summary bar
+    const matching = getFilteredCards(state.filter, state.topic, state.mode).length;
+    const topicLabel = state.topic === 'all' ? 'All Topics' : state.topic;
+    const topicSuffix = state.topic === 'all' ? '' : ` in ${state.topic}`;
     hubMatchingCount.textContent = matching === 0
-      ? `No cards match this filter${topicLabel}`
-      : `${matching.toLocaleString()} ${matching === 1 ? 'card' : 'cards'} ready to shuffle${topicLabel}`;
+      ? `No cards match this filter${topicSuffix}`
+      : `${matching.toLocaleString()} ${matching === 1 ? 'card' : 'cards'} ready to shuffle${topicSuffix}`;
     hubMatchingCount.style.color = matching === 0 ? 'var(--vermilion)' : 'var(--jade)';
 
-    // Study view mini stats
-    studyKnownCount.textContent = known;
-    studyReviewCount.textContent = review;
-    studySavedCount.textContent = saved;
+    launchPathBadge.textContent = getPathShort(state.mode);
+    launchPathBadge.classList.toggle('is-en-zh', state.mode === 'en-zh');
+    launchSummaryText.textContent = `${FILTER_LABELS[state.filter]} · ${topicLabel} · ${matching.toLocaleString()} ${matching === 1 ? 'card' : 'cards'}`;
+    startSessionBtn.textContent = matching > 0
+      ? `Start ${getPathShort(state.mode)} (${matching.toLocaleString()}) →`
+      : `Open ${getPathShort(state.mode)} →`;
+
+    // Study view path indicator & mini stats
+    studyPathPill.textContent = getPathShort(state.mode);
+    studyPathPill.classList.toggle('is-en-zh', state.mode === 'en-zh');
+    studyKnownCount.textContent = known.toLocaleString();
+    studyReviewCount.textContent = review.toLocaleString();
+    studySavedCount.textContent = saved.toLocaleString();
+
+    // Library modal subtitle & reset review button
+    librarySubtitle.textContent = `Managing progress for ${getPathLabel(state.mode)} path`;
+    libResetReviewBtn.disabled = review === 0;
+    libResetReviewBtn.textContent = `↺ Reset Swiped Left → Unseen (${review})`;
+  }
+
+  // ==========================================================================
+  // RESET SWIPED LEFT -> UNSEEN (FOR ACTIVE PATH)
+  // ==========================================================================
+  function resetReviewToUnseen() {
+    const p = getPath(state.mode);
+    const count = p.review.size;
+    if (count === 0) {
+      showToast('No Swiped Left cards to reset.');
+      return;
+    }
+    if (!confirm(`Move all ${count} Swiped Left card${count === 1 ? '' : 's'} in ${getPathLabel(state.mode)} back to Unseen (New)?`)) {
+      return;
+    }
+    p.review.clear();
+    saveState();
+    updateAllCounts();
+    if (!libraryModal.classList.contains('hidden')) renderLibrary();
+    if (studyView.classList.contains('active')) {
+      buildAndShuffleDeck();
+    }
+    showToast(`Moved ${count} card${count === 1 ? '' : 's'} back to Unseen`);
   }
 
   // ==========================================================================
@@ -418,8 +552,15 @@
     renderHubTopicChips();
   }
 
+  function selectStudyPath(mode) {
+    state.mode = mode;
+    saveState();
+    updateAllCounts();
+  }
+
   function startSession(mode = state.mode) {
     state.mode = mode;
+    saveState();
     hubView.classList.remove('active');
     studyView.classList.add('active');
 
@@ -435,7 +576,7 @@
 
   function buildAndShuffleDeck() {
     stopAudio();
-    const filtered = getFilteredCards(state.filter, state.topic);
+    const filtered = getFilteredCards(state.filter, state.topic, state.mode);
     deck = shuffle(filtered);
     currentIndex = 0;
     undoStack = [];
@@ -454,11 +595,11 @@
     const safe = escapeHtml(zhText);
     return `
       <div class="audio-controls">
-        <button class="audio-btn" type="button" data-speak="${safe}" data-rate="0.95" title="Play Mandarin audio (A)">
+        <button class="audio-btn" type="button" data-speak="${safe}" data-rate="1.0" title="Play Mandarin audio (A)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           Listen
         </button>
-        <button class="audio-btn audio-btn-slow" type="button" data-speak="${safe}" data-rate="0.62" title="Play slowly (0.6x)">
+        <button class="audio-btn audio-btn-slow" type="button" data-speak="${safe}" data-rate="0.65" title="Play slowly (0.65x)">
           0.6× Slow
         </button>
       </div>
@@ -466,13 +607,15 @@
   }
 
   function updateStarUI(card) {
-    const isSaved = card ? state.saved.has(card.id) : false;
+    const p = getPath(state.mode);
+    const isSaved = card ? p.saved.has(card.id) : false;
     frontStar.classList.toggle('saved', isSaved);
     backStar.classList.toggle('saved', isSaved);
     btnSave.classList.toggle('saved', isSaved);
   }
 
   function renderCurrentCard() {
+    const p = getPath(state.mode);
     const remaining = deck.length - currentIndex;
 
     if (remaining <= 0) {
@@ -485,33 +628,32 @@
       if (deck.length === 0) {
         emptyTitle.textContent = 'No Cards in This Filter';
         if (state.filter === 'review') {
-          emptyDesc.textContent = 'You haven\'t swiped any cards left yet. Cards you don\'t know yet will collect here for practice.';
+          emptyDesc.textContent = `No Swiped Left cards in ${getPathLabel(state.mode)} yet. Cards you swipe left on will collect here for review.`;
         } else if (state.filter === 'saved') {
-          emptyDesc.textContent = 'Tap the star ★ on any flashcard to save your favorites here.';
+          emptyDesc.textContent = `Tap the star ★ on any card in ${getPathLabel(state.mode)} to save favorites for this path.`;
         } else if (state.filter === 'known') {
-          emptyDesc.textContent = 'Swipe right → on cards you already know to mark them mastered.';
+          emptyDesc.textContent = `Swipe right → on cards you know in ${getPathLabel(state.mode)} to mark them mastered.`;
         } else {
-          emptyDesc.textContent = 'Every card in this topic is already mastered! Try another filter or topic.';
+          emptyDesc.textContent = 'Every card in this filter is already seen or mastered! Try another filter or reset Swiped Left.';
         }
       } else {
         emptyTitle.textContent = 'Session Complete!';
-        emptyDesc.textContent = `You finished all ${deck.length} shuffled cards in this set.`;
+        emptyDesc.textContent = `You finished all ${deck.length.toLocaleString()} shuffled cards in ${getPathLabel(state.mode)}.`;
       }
 
-      emptyReviewBtn.classList.toggle('hidden', state.review.size === 0 || state.filter === 'review');
-      sessionCounter.innerHTML = `Completed <strong>${deck.length}</strong> of <strong>${deck.length}</strong>`;
+      emptyReviewBtn.classList.toggle('hidden', p.review.size === 0 || state.filter === 'review');
+      emptyResetReviewBtn.classList.toggle('hidden', p.review.size === 0);
+      sessionCounter.innerHTML = `Completed <strong>${deck.length.toLocaleString()}</strong> of <strong>${deck.length.toLocaleString()}</strong>`;
       sessionBarFill.style.width = deck.length > 0 ? '100%' : '0%';
       return;
     }
 
-    // Show card stage
     emptyState.classList.add('hidden');
     flashcardWrapper.classList.remove('hidden', 'fly-left', 'fly-right', 'animating', 'dragging');
     actionDock.classList.remove('hidden');
     stackBack1.classList.toggle('hidden', remaining < 2);
     stackBack2.classList.toggle('hidden', remaining < 3);
 
-    // Reset transform & flip
     flashcardWrapper.style.transform = '';
     flashcardWrapper.style.opacity = '';
     stampKnown.style.opacity = '0';
@@ -521,11 +663,9 @@
 
     const card = deck[currentIndex];
 
-    // Session bar
-    sessionCounter.innerHTML = `Card <strong>${currentIndex + 1}</strong> of <strong>${deck.length}</strong>`;
+    sessionCounter.innerHTML = `Card <strong>${(currentIndex + 1).toLocaleString()}</strong> of <strong>${deck.length.toLocaleString()}</strong>`;
     sessionBarFill.style.width = `${(currentIndex / deck.length) * 100}%`;
 
-    // Badges
     frontCat.textContent = card.cat;
     backCat.textContent = card.cat;
     frontId.textContent = formatId(card.id);
@@ -533,11 +673,11 @@
 
     frontStatus.classList.add('hidden');
     frontStatus.classList.remove('is-review', 'is-known');
-    if (state.review.has(card.id)) {
+    if (p.review.has(card.id)) {
       frontStatus.textContent = 'Review Pile';
       frontStatus.classList.add('is-review');
       frontStatus.classList.remove('hidden');
-    } else if (state.known.has(card.id)) {
+    } else if (p.known.has(card.id)) {
       frontStatus.textContent = 'Known ✓';
       frontStatus.classList.add('is-known');
       frontStatus.classList.remove('hidden');
@@ -565,7 +705,7 @@
       `;
 
       if (state.autoPlay) {
-        setTimeout(() => speakChinese(card.zh, 0.95), 180);
+        setTimeout(() => speakChinese(card.zh, 1.0), 180);
       }
     } else {
       frontBody.innerHTML = `
@@ -585,17 +725,16 @@
   }
 
   // ==========================================================================
-  // CARD ACTIONS: FLIP, SWIPE, SAVE, UNDO
+  // CARD ACTIONS: FLIP, SWIPE, SAVE, UNDO (SCOPED TO ACTIVE PATH)
   // ==========================================================================
   function flipCard() {
     if (isAnimatingSwipe || currentIndex >= deck.length) return;
     isFlipped = !isFlipped;
     flashcard.classList.toggle('flipped', isFlipped);
 
-    // In English -> Chinese mode, auto-play audio when flipping to reveal Chinese
     if (isFlipped && state.mode === 'en-zh' && state.autoPlay) {
       const card = deck[currentIndex];
-      if (card) setTimeout(() => speakChinese(card.zh, 0.95), 180);
+      if (card) setTimeout(() => speakChinese(card.zh, 1.0), 180);
     }
   }
 
@@ -604,22 +743,23 @@
     isAnimatingSwipe = true;
     stopAudio();
 
+    const p = getPath(state.mode);
     const card = deck[currentIndex];
-    const prevKnown = state.known.has(card.id);
-    const prevReview = state.review.has(card.id);
+    const prevKnown = p.known.has(card.id);
+    const prevReview = p.review.has(card.id);
 
-    undoStack.push({ card, index: currentIndex, prevKnown, prevReview });
+    undoStack.push({ card, index: currentIndex, mode: state.mode, prevKnown, prevReview });
     btnUndo.disabled = false;
 
     if (direction === 'right') {
-      state.known.add(card.id);
-      state.review.delete(card.id);
+      p.known.add(card.id);
+      p.review.delete(card.id);
       stampKnown.style.opacity = '1';
       stampReview.style.opacity = '0';
       flashcardWrapper.classList.add('animating', 'fly-right');
     } else {
-      state.review.add(card.id);
-      state.known.delete(card.id);
+      p.review.add(card.id);
+      p.known.delete(card.id);
       stampReview.style.opacity = '1';
       stampKnown.style.opacity = '0';
       flashcardWrapper.classList.add('animating', 'fly-left');
@@ -638,11 +778,13 @@
   function undoLastSwipe() {
     if (isAnimatingSwipe || undoStack.length === 0) return;
     const last = undoStack.pop();
-    if (last.prevKnown) state.known.add(last.card.id);
-    else state.known.delete(last.card.id);
+    const p = getPath(last.mode);
 
-    if (last.prevReview) state.review.add(last.card.id);
-    else state.review.delete(last.card.id);
+    if (last.prevKnown) p.known.add(last.card.id);
+    else p.known.delete(last.card.id);
+
+    if (last.prevReview) p.review.add(last.card.id);
+    else p.review.delete(last.card.id);
 
     currentIndex = last.index;
     btnUndo.disabled = undoStack.length === 0;
@@ -654,13 +796,14 @@
 
   function toggleSaveCurrent() {
     if (currentIndex >= deck.length) return;
+    const p = getPath(state.mode);
     const card = deck[currentIndex];
-    if (state.saved.has(card.id)) {
-      state.saved.delete(card.id);
-      showToast('Removed from Saved');
+    if (p.saved.has(card.id)) {
+      p.saved.delete(card.id);
+      showToast(`Removed from ${getPathShort(state.mode)} Saved`);
     } else {
-      state.saved.add(card.id);
-      showToast('Saved to Favorites ★');
+      p.saved.add(card.id);
+      showToast(`Saved to ${getPathShort(state.mode)} Favorites ★`);
     }
     saveState();
     updateStarUI(card);
@@ -734,7 +877,6 @@
     }
 
     if (!didDrag) {
-      // Clean click/tap -> flip card!
       flipCard();
       return;
     }
@@ -744,7 +886,6 @@
     } else if (dragCurrentX <= -SWIPE_THRESHOLD) {
       commitSwipe('left');
     } else {
-      // Snap back
       flashcardWrapper.classList.add('animating');
       flashcardWrapper.style.transform = '';
       stampKnown.style.opacity = '0';
@@ -755,18 +896,16 @@
   flashcardWrapper.addEventListener('pointerup', finishPointer);
   flashcardWrapper.addEventListener('pointercancel', finishPointer);
 
-  // Delegate audio button clicks inside card faces
   flashcard.addEventListener('click', (e) => {
     const speakBtn = e.target.closest('[data-speak]');
     if (speakBtn) {
       e.stopPropagation();
       const text = speakBtn.dataset.speak;
-      const rate = parseFloat(speakBtn.dataset.rate || '0.95');
+      const rate = parseFloat(speakBtn.dataset.rate || '1.0');
       speakChinese(text, rate, speakBtn);
     }
   });
 
-  // Star buttons on front & back
   frontStar.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleSaveCurrent();
@@ -778,11 +917,12 @@
   });
 
   // ==========================================================================
-  // LIBRARY MODAL (BROWSE / SEARCH ALL 1,000 CARDS)
+  // LIBRARY MODAL (SCOPED TO ACTIVE STUDY PATH)
   // ==========================================================================
   function openLibrary() {
     libraryLimit = 100;
     libraryModal.classList.remove('hidden');
+    updateAllCounts();
     renderLibrary();
     setTimeout(() => librarySearchInput.focus(), 60);
   }
@@ -792,12 +932,13 @@
   }
 
   function getLibraryFiltered() {
+    const p = getPath(state.mode);
     const q = stripTones(librarySearch.trim());
     return CARDS.filter((c) => {
-      if (libraryTab === 'review' && !state.review.has(c.id)) return false;
-      if (libraryTab === 'saved' && !state.saved.has(c.id)) return false;
-      if (libraryTab === 'known' && !state.known.has(c.id)) return false;
-      if (libraryTab === 'unseen' && (state.known.has(c.id) || state.review.has(c.id))) return false;
+      if (libraryTab === 'review' && !p.review.has(c.id)) return false;
+      if (libraryTab === 'saved' && !p.saved.has(c.id)) return false;
+      if (libraryTab === 'known' && !p.known.has(c.id)) return false;
+      if (libraryTab === 'unseen' && (p.known.has(c.id) || p.review.has(c.id))) return false;
       if (!q) return true;
       return (
         c.zh.includes(librarySearch.trim()) ||
@@ -809,16 +950,17 @@
   }
 
   function renderLibrary() {
+    const p = getPath(state.mode);
     const list = getLibraryFiltered();
     const visible = list.slice(0, libraryLimit);
 
     if (visible.length === 0) {
-      libraryList.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: var(--ink-muted);">No flashcards match your filter.</div>`;
+      libraryList.innerHTML = `<div style="padding: 40px 20px; text-align: center; color: var(--ink-muted);">No flashcards match your filter in ${escapeHtml(getPathLabel(state.mode))}.</div>`;
     } else {
       libraryList.innerHTML = visible.map((c) => {
-        const isKnown = state.known.has(c.id);
-        const isReview = state.review.has(c.id);
-        const isSaved = state.saved.has(c.id);
+        const isKnown = p.known.has(c.id);
+        const isReview = p.review.has(c.id);
+        const isSaved = p.saved.has(c.id);
         return `
           <div class="lib-row" data-id="${c.id}">
             <button class="lib-play" type="button" data-lib-speak="${escapeHtml(c.zh)}" title="Play audio">
@@ -833,8 +975,8 @@
               <div class="lib-cat">${escapeHtml(c.cat)} · ${formatId(c.id)}</div>
             </div>
             <div class="lib-actions">
-              <button class="lib-mini-btn ${isReview ? 'active-review' : ''}" data-lib-action="review" data-id="${c.id}" type="button" title="Toggle Review">↺</button>
-              <button class="lib-mini-btn ${isKnown ? 'active-known' : ''}" data-lib-action="known" data-id="${c.id}" type="button" title="Toggle Known">✓</button>
+              <button class="lib-mini-btn ${isReview ? 'active-review' : ''}" data-lib-action="review" data-id="${c.id}" type="button" title="Toggle Swiped Left (Review)">↺</button>
+              <button class="lib-mini-btn ${isKnown ? 'active-known' : ''}" data-lib-action="known" data-id="${c.id}" type="button" title="Toggle Swiped Right (Known)">✓</button>
               <button class="lib-mini-btn ${isSaved ? 'active-saved' : ''}" data-lib-action="saved" data-id="${c.id}" type="button" title="Toggle Saved">★</button>
             </div>
           </div>
@@ -842,14 +984,14 @@
       }).join('');
     }
 
-    libraryCountLabel.textContent = `Showing ${visible.length} of ${list.length.toLocaleString()}`;
+    libraryCountLabel.textContent = `Showing ${visible.length.toLocaleString()} of ${list.length.toLocaleString()}`;
     libraryLoadMore.classList.toggle('hidden', visible.length >= list.length);
   }
 
   libraryList.addEventListener('click', (e) => {
     const playBtn = e.target.closest('[data-lib-speak]');
     if (playBtn) {
-      speakChinese(playBtn.dataset.libSpeak, 0.95);
+      speakChinese(playBtn.dataset.libSpeak, 1.0);
       return;
     }
 
@@ -857,16 +999,17 @@
     if (!actionBtn) return;
     const id = Number(actionBtn.dataset.id);
     const action = actionBtn.dataset.libAction;
+    const p = getPath(state.mode);
 
     if (action === 'known') {
-      if (state.known.has(id)) state.known.delete(id);
-      else { state.known.add(id); state.review.delete(id); }
+      if (p.known.has(id)) p.known.delete(id);
+      else { p.known.add(id); p.review.delete(id); }
     } else if (action === 'review') {
-      if (state.review.has(id)) state.review.delete(id);
-      else { state.review.add(id); state.known.delete(id); }
+      if (p.review.has(id)) p.review.delete(id);
+      else { p.review.add(id); p.known.delete(id); }
     } else if (action === 'saved') {
-      if (state.saved.has(id)) state.saved.delete(id);
-      else state.saved.add(id);
+      if (p.saved.has(id)) p.saved.delete(id);
+      else p.saved.add(id);
     }
 
     saveState();
@@ -880,7 +1023,11 @@
   // ==========================================================================
   // EVENT LISTENERS
   // ==========================================================================
-  // Hub filter chips
+  // Step 1: Select study path
+  selectZhEn.addEventListener('click', () => selectStudyPath('zh-en'));
+  selectEnZh.addEventListener('click', () => selectStudyPath('en-zh'));
+
+  // Step 2: Filter chips & Reset Swiped Left
   hubFilterChips.addEventListener('click', (e) => {
     const chip = e.target.closest('.filter-chip');
     if (!chip) return;
@@ -889,6 +1036,9 @@
     updateAllCounts();
   });
 
+  hubResetReviewBtn.addEventListener('click', resetReviewToUnseen);
+
+  // Step 3: Subtopic chips & Start Studying
   hubTopicChips.addEventListener('click', (e) => {
     const chip = e.target.closest('.topic-chip');
     if (!chip) return;
@@ -896,28 +1046,29 @@
     updateAllCounts();
   });
 
-  $('start-zh-en').addEventListener('click', () => startSession('zh-en'));
-  $('start-en-zh').addEventListener('click', () => startSession('en-zh'));
+  startSessionBtn.addEventListener('click', () => startSession(state.mode));
 
-  // Study header controls
+  // Study header controls (switching path rebuilds deck for THAT path's own progress!)
   $('back-hub-btn').addEventListener('click', showHub);
 
   toggleZhEn.addEventListener('click', () => {
     if (state.mode === 'zh-en') return;
     state.mode = 'zh-en';
+    saveState();
     toggleZhEn.classList.add('active');
     toggleEnZh.classList.remove('active');
-    renderCurrentCard();
-    showToast('Switched to Chinese → English');
+    buildAndShuffleDeck();
+    showToast('Switched to Chinese → English path');
   });
 
   toggleEnZh.addEventListener('click', () => {
     if (state.mode === 'en-zh') return;
     state.mode = 'en-zh';
+    saveState();
     toggleEnZh.classList.add('active');
     toggleZhEn.classList.remove('active');
-    renderCurrentCard();
-    showToast('Switched to English → Chinese');
+    buildAndShuffleDeck();
+    showToast('Switched to English → Chinese path');
   });
 
   studyFilterSelect.addEventListener('change', () => {
@@ -972,6 +1123,7 @@
     buildAndShuffleDeck();
   });
 
+  emptyResetReviewBtn.addEventListener('click', resetReviewToUnseen);
   $('empty-home-btn').addEventListener('click', showHub);
 
   // Library modal events
@@ -979,6 +1131,7 @@
   $('study-browse-btn').addEventListener('click', openLibrary);
   $('close-library-btn').addEventListener('click', closeLibrary);
   $('library-backdrop').addEventListener('click', closeLibrary);
+  libResetReviewBtn.addEventListener('click', resetReviewToUnseen);
 
   librarySearchInput.addEventListener('input', () => {
     librarySearch = librarySearchInput.value;
@@ -1001,17 +1154,18 @@
   });
 
   $('reset-progress-btn').addEventListener('click', () => {
-    if (!confirm(`Reset all Known, Review, and Saved progress across all ${CARDS.length.toLocaleString()} cards?`)) return;
-    state.known.clear();
-    state.review.clear();
-    state.saved.clear();
+    if (!confirm(`Reset ALL Known, Review, and Saved progress for ${getPathLabel(state.mode)}?`)) return;
+    const p = getPath(state.mode);
+    p.known.clear();
+    p.review.clear();
+    p.saved.clear();
     saveState();
     updateAllCounts();
     renderLibrary();
     if (studyView.classList.contains('active')) {
       buildAndShuffleDeck();
     }
-    showToast('All progress reset');
+    showToast(`${getPathLabel(state.mode)} progress reset`);
   });
 
   // Keyboard shortcuts inside Study View
@@ -1034,7 +1188,7 @@
       commitSwipe('right');
     } else if (e.key === 'a' || e.key === 'A') {
       e.preventDefault();
-      if (currentIndex < deck.length) speakChinese(deck[currentIndex].zh, 0.95);
+      if (currentIndex < deck.length) speakChinese(deck[currentIndex].zh, 1.0);
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault();
       toggleSaveCurrent();
