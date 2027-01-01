@@ -33,6 +33,10 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="auth-open-btn" class="btn btn-sync" type="button">
+          <span class="sync-dot" id="hub-sync-dot"></span>
+          <span id="auth-btn-label">Sign In to Sync</span>
+        </button>
         <button id="install-app-btn" class="btn btn-primary hidden" type="button">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Install App
@@ -237,6 +241,7 @@
       </div>
 
       <div class="study-header-right">
+        <button id="study-auth-btn" class="pill-btn sync-pill-btn" type="button" title="Cloud sync status">☁ Sign In</button>
         <button id="toggle-pinyin-btn" class="pill-btn active" type="button" title="Show or hide Pinyin">Pinyin</button>
         <button id="toggle-autoplay-btn" class="pill-btn" type="button" title="Auto-play Mandarin audio on new card">Auto-Audio</button>
         <button id="shuffle-btn" class="icon-btn" type="button" title="Reshuffle deck" aria-label="Reshuffle deck">
@@ -430,9 +435,59 @@
     </div>
   </div>
 
+  <!-- ====================================================================== -->
+  <!-- MODAL: ACCOUNT LOGIN & CLOUD SYNC                                      -->
+  <!-- ====================================================================== -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-backdrop" id="auth-backdrop"></div>
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <div>
+          <h3 id="auth-modal-title">Cloud Progress Sync</h3>
+          <p class="modal-sub">Sync your Chinese → English &amp; English → Chinese decks across all devices</p>
+        </div>
+        <button id="close-auth-btn" class="icon-btn" type="button" aria-label="Close login">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="auth-body">
+        <!-- Logged-Out Form -->
+        <form id="auth-login-form" class="auth-form">
+          <div class="field-group">
+            <label for="auth-username">Username</label>
+            <input id="auth-username" class="text-input" type="text" placeholder="admin" autocomplete="username" required />
+          </div>
+          <div class="field-group">
+            <label for="auth-password">Password</label>
+            <input id="auth-password" class="text-input" type="password" placeholder="••••••" autocomplete="current-password" required />
+          </div>
+          <p id="auth-error" class="auth-error hidden" role="alert"></p>
+          <button id="auth-submit-btn" class="btn btn-primary btn-full" type="submit">Sign In &amp; Sync</button>
+        </form>
+
+        <!-- Logged-In Account Panel -->
+        <div id="auth-account-panel" class="auth-account hidden">
+          <div class="account-badge-card">
+            <div class="account-avatar" id="account-avatar">A</div>
+            <div>
+              <div class="account-name" id="account-name">admin</div>
+              <div class="account-sync-status" id="account-sync-status">Synced with Supabase</div>
+            </div>
+          </div>
+          <div class="account-actions">
+            <button id="auth-sync-now-btn" class="btn btn-ghost btn-full" type="button">↻ Sync Now</button>
+            <button id="auth-signout-btn" class="btn btn-outline btn-full" type="button">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>

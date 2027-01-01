@@ -3,8 +3,20 @@
 
   const STORAGE_KEY_V2 = 'hanzi_deck_state_v2';
   const STORAGE_KEY_V1 = 'hanzi_deck_state_v1';
+  const SUPABASE_URL = 'https://ywjspfayscbtystkgdxd.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_MQw6fDo4lJIeXUDPyfRKBA_oRWEK8_N';
+  const USERNAME_DOMAIN = 'hanzi-deck-alpha.vercel.app';
   const CARDS = window.FLASHCARDS || [];
   const CATEGORIES = window.CATEGORIES || [];
+
+  const sb = window.supabase
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+
+  let currentUser = null;
+  let syncTimer = null;
+  let isSyncingCloud = false;
+  let lastSyncedAt = null;
 
   const FILTER_LABELS = {
     unseen: 'Unseen (New)',
@@ -85,7 +97,7 @@
     }
   }
 
-  function saveState() {
+  function saveState(skipCloud = false) {
     try {
       localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({
         paths: {
@@ -106,6 +118,10 @@
       }));
     } catch (e) {
       console.warn('Could not save state:', e);
+    }
+
+    if (!skipCloud && currentUser && sb) {
+      scheduleCloudPush();
     }
   }
 
@@ -1199,6 +1215,267 @@
   });
 
   // ==========================================================================
+  // SUPABASE AUTH & CROSS-DEVICE CLOUD SYNC
+  // ==========================================================================
+  const authOpenBtn = $('auth-open-btn');
+  const authBtnLabel = $('auth-btn-label');
+  const studyAuthBtn = $('study-auth-btn');
+  const authModal = $('auth-modal');
+  const authBackdrop = $('auth-backdrop');
+  const closeAuthBtn = $('close-auth-btn');
+  const authLoginForm = $('auth-login-form');
+  const authUsernameInput = $('auth-username');
+  const authPasswordInput = $('auth-password');
+  const authErrorEl = $('auth-error');
+  const authSubmitBtn = $('auth-submit-btn');
+  const authAccountPanel = $('auth-account-panel');
+  const accountAvatar = $('account-avatar');
+  const accountNameEl = $('account-name');
+  const accountSyncStatus = $('account-sync-status');
+  const authSyncNowBtn = $('auth-sync-now-btn');
+  const authSignoutBtn = $('auth-signout-btn');
+
+  function getDisplayUsername(user) {
+    if (!user) return '';
+    if (user.user_metadata && user.user_metadata.username) return user.user_metadata.username;
+    if (user.email) return user.email.split('@')[0];
+    return 'user';
+  }
+
+  function hasAnyLocalProgress() {
+    return (
+      state.paths['zh-en'].known.size > 0 ||
+      state.paths['zh-en'].review.size > 0 ||
+      state.paths['zh-en'].saved.size > 0 ||
+      state.paths['en-zh'].known.size > 0 ||
+      state.paths['en-zh'].review.size > 0 ||
+      state.paths['en-zh'].saved.size > 0
+    );
+  }
+
+  function hasAnyRowProgress(row) {
+    if (!row) return false;
+    return (
+      (row.zh_en_known && row.zh_en_known.length > 0) ||
+      (row.zh_en_review && row.zh_en_review.length > 0) ||
+      (row.zh_en_saved && row.zh_en_saved.length > 0) ||
+      (row.en_zh_known && row.en_zh_known.length > 0) ||
+      (row.en_zh_review && row.en_zh_review.length > 0) ||
+      (row.en_zh_saved && row.en_zh_saved.length > 0)
+    );
+  }
+
+  function updateAuthUI() {
+    if (currentUser) {
+      const uname = getDisplayUsername(currentUser);
+      authOpenBtn.classList.toggle('is-syncing', isSyncingCloud);
+      authOpenBtn.classList.toggle('is-synced', !isSyncingCloud);
+      authBtnLabel.textContent = isSyncingCloud ? 'Syncing...' : `Synced · ${uname}`;
+
+      studyAuthBtn.classList.add('is-synced');
+      studyAuthBtn.textContent = isSyncingCloud ? '☁ Syncing...' : `☁ ${uname}`;
+
+      authLoginForm.classList.add('hidden');
+      authAccountPanel.classList.remove('hidden');
+      accountAvatar.textContent = uname.charAt(0).toUpperCase();
+      accountNameEl.textContent = uname;
+      accountSyncStatus.textContent = isSyncingCloud
+        ? 'Syncing with Supabase...'
+        : lastSyncedAt
+          ? `Synced · ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+          : 'Connected to Supabase';
+    } else {
+      authOpenBtn.classList.remove('is-synced', 'is-syncing');
+      authBtnLabel.textContent = 'Sign In to Sync';
+      studyAuthBtn.classList.remove('is-synced');
+      studyAuthBtn.textContent = '☁ Sign In';
+
+      authLoginForm.classList.remove('hidden');
+      authAccountPanel.classList.add('hidden');
+    }
+  }
+
+  function openAuthModal() {
+    authErrorEl.classList.add('hidden');
+    updateAuthUI();
+    authModal.classList.remove('hidden');
+    if (!currentUser) {
+      setTimeout(() => authUsernameInput.focus(), 60);
+    }
+  }
+
+  function closeAuthModal() {
+    authModal.classList.add('hidden');
+  }
+
+  async function pushToCloud() {
+    if (!sb || !currentUser) return false;
+    isSyncingCloud = true;
+    updateAuthUI();
+    try {
+      const payload = {
+        user_id: currentUser.id,
+        zh_en_known: [...state.paths['zh-en'].known],
+        zh_en_review: [...state.paths['zh-en'].review],
+        zh_en_saved: [...state.paths['zh-en'].saved],
+        en_zh_known: [...state.paths['en-zh'].known],
+        en_zh_review: [...state.paths['en-zh'].review],
+        en_zh_saved: [...state.paths['en-zh'].saved],
+        show_pinyin: state.showPinyin,
+        auto_play: state.autoPlay,
+        active_mode: state.mode,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await sb
+        .from('hanzi_deck_progress')
+        .upsert(payload, { onConflict: 'user_id' });
+      if (error) throw error;
+      lastSyncedAt = new Date();
+      return true;
+    } catch (err) {
+      console.warn('Cloud sync push failed:', err);
+      return false;
+    } finally {
+      isSyncingCloud = false;
+      updateAuthUI();
+    }
+  }
+
+  function scheduleCloudPush() {
+    clearTimeout(syncTimer);
+    isSyncingCloud = true;
+    updateAuthUI();
+    syncTimer = setTimeout(() => {
+      pushToCloud();
+    }, 350);
+  }
+
+  async function pullFromCloud(allowUploadIfCloudEmpty = false) {
+    if (!sb || !currentUser) return;
+    isSyncingCloud = true;
+    updateAuthUI();
+    try {
+      const { data, error } = await sb
+        .from('hanzi_deck_progress')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data && hasAnyRowProgress(data)) {
+        state.paths['zh-en'].known = new Set(data.zh_en_known || []);
+        state.paths['zh-en'].review = new Set(data.zh_en_review || []);
+        state.paths['zh-en'].saved = new Set(data.zh_en_saved || []);
+        state.paths['en-zh'].known = new Set(data.en_zh_known || []);
+        state.paths['en-zh'].review = new Set(data.en_zh_review || []);
+        state.paths['en-zh'].saved = new Set(data.en_zh_saved || []);
+        if (typeof data.show_pinyin === 'boolean') state.showPinyin = data.show_pinyin;
+        if (typeof data.auto_play === 'boolean') state.autoPlay = data.auto_play;
+        if (data.active_mode === 'zh-en' || data.active_mode === 'en-zh') state.mode = data.active_mode;
+
+        saveState(true);
+        syncHubControls();
+        updateAllCounts();
+        if (!libraryModal.classList.contains('hidden')) renderLibrary();
+        if (studyView.classList.contains('active')) {
+          toggleZhEn.classList.toggle('active', state.mode === 'zh-en');
+          toggleEnZh.classList.toggle('active', state.mode === 'en-zh');
+          togglePinyinBtn.classList.toggle('active', state.showPinyin);
+          toggleAutoplayBtn.classList.toggle('active', state.autoPlay);
+          buildAndShuffleDeck();
+        }
+        lastSyncedAt = new Date();
+      } else if (allowUploadIfCloudEmpty && hasAnyLocalProgress()) {
+        await pushToCloud();
+      } else {
+        lastSyncedAt = new Date();
+      }
+    } catch (err) {
+      console.warn('Cloud sync pull failed:', err);
+    } finally {
+      isSyncingCloud = false;
+      updateAuthUI();
+    }
+  }
+
+  authOpenBtn.addEventListener('click', openAuthModal);
+  studyAuthBtn.addEventListener('click', openAuthModal);
+  closeAuthBtn.addEventListener('click', closeAuthModal);
+  authBackdrop.addEventListener('click', closeAuthModal);
+
+  authLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!sb) {
+      authErrorEl.textContent = 'Cloud sync client failed to load. Please refresh.';
+      authErrorEl.classList.remove('hidden');
+      return;
+    }
+
+    const rawUser = authUsernameInput.value.trim();
+    const password = authPasswordInput.value;
+    const email = rawUser.includes('@') ? rawUser.toLowerCase() : `${rawUser.toLowerCase()}@${USERNAME_DOMAIN}`;
+
+    authErrorEl.classList.add('hidden');
+    authSubmitBtn.disabled = true;
+    authSubmitBtn.textContent = 'Signing in...';
+
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      currentUser = data.user;
+      authPasswordInput.value = '';
+      await pullFromCloud(true);
+      updateAuthUI();
+      closeAuthModal();
+      showToast(`Signed in as ${getDisplayUsername(currentUser)} · Cloud Sync ON`);
+    } catch (err) {
+      authErrorEl.textContent = 'Invalid username or password.';
+      authErrorEl.classList.remove('hidden');
+    } finally {
+      authSubmitBtn.disabled = false;
+      authSubmitBtn.textContent = 'Sign In & Sync';
+    }
+  });
+
+  authSyncNowBtn.addEventListener('click', async () => {
+    await pullFromCloud(true);
+    await pushToCloud();
+    showToast('Progress synced with cloud');
+  });
+
+  authSignoutBtn.addEventListener('click', async () => {
+    if (sb) await sb.auth.signOut();
+    currentUser = null;
+    lastSyncedAt = null;
+    updateAuthUI();
+    closeAuthModal();
+    showToast('Signed out');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUser && !syncTimer) {
+      pullFromCloud(false);
+    }
+  });
+
+  async function initCloudAuth() {
+    if (!sb) return;
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data && data.session && data.session.user) {
+        currentUser = data.session.user;
+        updateAuthUI();
+        await pullFromCloud(true);
+      } else {
+        updateAuthUI();
+      }
+    } catch (err) {
+      console.warn('Auth session check failed:', err);
+    }
+  }
+
+  // ==========================================================================
   // PWA: SERVICE WORKER & ANDROID INSTALL PROMPT
   // ==========================================================================
   const installAppBtn = $('install-app-btn');
@@ -1244,4 +1521,5 @@
   populateTopics();
   syncHubControls();
   updateAllCounts();
+  initCloudAuth();
 })();

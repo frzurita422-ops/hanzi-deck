@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'hanzi-deck-shell-v1';
+const SHELL_CACHE = 'hanzi-deck-shell-v2';
 const AUDIO_CACHE = 'hanzi-deck-audio-v1';
 
 const APP_SHELL = [

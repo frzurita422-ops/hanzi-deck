@@ -1744,6 +1744,159 @@ kbd {
   color: var(--ink-muted);
 }
 
+/* ========================================================================== */
+/* AUTH MODAL & CLOUD SYNC INDICATOR                                          */
+/* ========================================================================== */
+.btn-sync {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-sync:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-tint);
+}
+
+.btn-sync.is-synced {
+  background: var(--jade-soft);
+  border-color: var(--jade-border);
+  color: var(--jade);
+}
+
+.btn-sync.is-syncing {
+  background: var(--cobalt-soft);
+  border-color: rgba(43, 76, 126, 0.3);
+  color: var(--cobalt);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink-soft);
+}
+
+.btn-sync.is-synced .sync-dot {
+  background: var(--jade);
+}
+
+.btn-sync.is-syncing .sync-dot {
+  background: var(--cobalt);
+}
+
+.sync-pill-btn.is-synced {
+  background: var(--jade-soft);
+  border-color: var(--jade-border);
+  color: var(--jade);
+}
+
+.modal-sheet-sm {
+  max-width: 420px;
+}
+
+.auth-body {
+  padding: 22px 24px 26px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-group label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.text-input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-tint);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.text-input:focus {
+  border-color: var(--cobalt);
+  background: var(--surface);
+}
+
+.auth-error {
+  font-size: 0.84rem;
+  color: var(--vermilion);
+  background: var(--vermilion-soft);
+  border: 1px solid var(--vermilion-border);
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.btn-full {
+  width: 100%;
+  padding: 12px 18px;
+}
+
+.auth-account {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.account-badge-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--jade-soft);
+  border: 1px solid var(--jade-border);
+}
+
+.account-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--jade);
+  color: #fffdf9;
+  font-size: 1.2rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  text-transform: uppercase;
+}
+
+.account-name {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.account-sync-status {
+  font-size: 0.82rem;
+  color: var(--jade);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* Toast */
 .toast {
   position: fixed;
